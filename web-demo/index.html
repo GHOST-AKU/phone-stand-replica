@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>单轴跟踪演示</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1013;
+        --panel: #131b20;
+        --panel-2: #182329;
+        --line: #2a373d;
+        --text: #eff8f5;
+        --muted: #91a4a4;
+        --mint: #75e2c7;
+        --mint-soft: rgba(117, 226, 199, 0.14);
+        --amber: #f5bd6c;
+        --red: #fb8b85;
+        --shadow: 0 22px 70px rgba(0, 0, 0, 0.32);
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 15% 0%, rgba(84, 157, 144, 0.12), transparent 32rem),
+          var(--bg);
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      button, select, input { font: inherit; }
+
+      button {
+        border: 0;
+        cursor: pointer;
+      }
+
+      button:disabled { cursor: not-allowed; opacity: 0.48; }
+
+      .app {
+        width: min(1380px, calc(100% - 36px));
+        margin: 0 auto;
+        padding: 28px 0 24px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: 22px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-mark {
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border: 1px solid rgba(117, 226, 199, 0.55);
+        border-radius: 12px;
+        color: var(--mint);
+        background: var(--mint-soft);
+        font-size: 18px;
+      }
+
+      .brand h1 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
+      .brand p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+
+      .top-status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #59676a;
+      }
+
+      .status-dot.live { background: var(--mint); box-shadow: 0 0 0 5px var(--mint-soft); }
+      .status-dot.warn { background: var(--amber); }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1.28fr) minmax(300px, 0.72fr);
+        gap: 18px;
+        align-items: start;
+      }
+
+      .control-panel { grid-column: 2; grid-row: 1; padding: 14px; }
+      .motor-panel { grid-column: 1; grid-row: 1; min-height: 620px; padding: 24px; }
+
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: rgba(19, 27, 32, 0.9);
+        box-shadow: var(--shadow);
+      }
+
+      .camera-block { margin-top: 18px; }
+
+      .stage-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 2px 4px 13px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .stage-toolbar strong { color: var(--text); font-size: 13px; }
+
+      .stage {
+        position: relative;
+        overflow: hidden;
+        height: clamp(260px, 32vw, 360px);
+        border: 1px solid #33454b;
+        border-radius: 13px;
+        background:
+          linear-gradient(135deg, rgba(117, 226, 199, 0.08), transparent 40%),
+          #0d1519;
+      }
+
+      .control-panel .stage { height: clamp(160px, 18vw, 220px); }
+
+      .stage video,
+      .stage canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+
+      .stage video { background: #0d1519; }
+      .stage canvas { pointer-events: none; }
+
+      .stage-empty {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 28px;
+        text-align: center;
+        color: var(--muted);
+        background: linear-gradient(135deg, rgba(16, 32, 34, 0.95), rgba(9, 15, 18, 0.96));
+      }
+
+      .stage-empty strong { display: block; margin-bottom: 8px; color: var(--text); font-size: 20px; }
+      .stage-empty span { display: block; max-width: 340px; line-height: 1.6; font-size: 13px; }
+
+      .metric-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1px;
+        margin-top: 13px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--line);
+      }
+
+      .metric { min-width: 0; padding: 14px 15px; background: var(--panel); }
+      .metric-label { color: var(--muted); font-size: 11px; }
+      .metric-value { margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; letter-spacing: -0.03em; }
+      .metric-value.mint { color: var(--mint); }
+
+      .control-panel h2 { margin: 0; font-size: 16px; }
+      .control-panel > p { margin: 7px 0 18px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+      .motor-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+      .motor-panel-header h2 { margin: 0; font-size: 16px; }
+      .motor-panel-header span { color: var(--muted); font-size: 12px; }
+      .motor-command { margin-bottom: 26px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+      .motor-panel .command-box { padding: 18px; }
+      .motor-panel .command-box strong { font-size: 20px; }
+      .motor-panel .compass-layout { grid-template-columns: minmax(280px, 1.1fr) minmax(200px, 0.7fr); justify-items: stretch; gap: 28px; }
+      .motor-panel .compass { width: min(360px, 100%); justify-self: center; }
+      .motor-panel .motor-readout { width: 100%; }
+
+      .primary-button {
+        width: 100%;
+        min-height: 46px;
+        border-radius: 11px;
+        color: #071412;
+        background: var(--mint);
+        font-weight: 750;
+        transition: transform 160ms ease, filter 160ms ease;
+      }
+
+      .primary-button:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+
+      .secondary-button {
+        min-height: 42px;
+        padding: 0 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        color: var(--text);
+        background: transparent;
+      }
+
+      .secondary-button:hover:not(:disabled) { border-color: #5b7475; background: #1b292d; }
+
+      .button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+
+      .section {
+        margin-top: 18px;
+        padding-top: 17px;
+        border-top: 1px solid var(--line);
+      }
+
+      .section-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 11px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .command-box {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel-2);
+      }
+
+      .command-icon {
+        width: 42px;
+        height: 42px;
+        display: grid;
+        flex: 0 0 auto;
+        place-items: center;
+        border-radius: 12px;
+        color: var(--mint);
+        background: var(--mint-soft);
+        font-size: 23px;
+        font-weight: 800;
+      }
+
+      .command-box.left .command-icon { color: #9bdcf5; background: rgba(155, 220, 245, 0.12); }
+      .command-box.right .command-icon { color: var(--amber); background: rgba(245, 189, 108, 0.12); }
+      .command-box.center .command-icon { color: var(--mint); background: var(--mint-soft); }
+      .command-box.pending { border-color: rgba(245, 189, 108, 0.68); }
+      .command-box.pending .command-icon { color: var(--amber); background: rgba(245, 189, 108, 0.12); }
+      .command-box strong { display: block; font-size: 17px; }
+      .command-box span { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+
+      label { color: var(--muted); font-size: 12px; }
+      select, input[type="range"] { width: 100%; }
+      select {
+        min-height: 40px;
+        margin-top: 8px;
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        outline: none;
+        color: var(--text);
+        background: #10191d;
+      }
+
+      select:focus { border-color: var(--mint); }
+      input[type="range"] { accent-color: var(--mint); }
+
+      .range-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 15px; }
+      .range-row output { color: var(--mint); font-variant-numeric: tabular-nums; }
+
+      .angle-wrap { margin-top: 8px; }
+      .angle-readout { display: flex; justify-content: space-between; align-items: baseline; }
+      .angle-readout strong { color: var(--mint); font-size: 26px; font-variant-numeric: tabular-nums; }
+      .angle-readout span { color: var(--muted); font-size: 11px; }
+
+      .angle-bar {
+        position: relative;
+        height: 9px;
+        margin-top: 12px;
+        border-radius: 99px;
+        background: linear-gradient(90deg, #233d48, #33413e 50%, #5a4430);
+      }
+
+      .angle-zero { position: absolute; inset: -4px auto -4px 50%; width: 1px; background: rgba(255,255,255,0.55); }
+      .angle-marker { position: absolute; top: 50%; width: 17px; height: 17px; border: 3px solid var(--bg); border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 2px var(--mint); transform: translate(-50%, -50%); transition: left 180ms ease; }
+
+      .compass-layout { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 15px; align-items: center; }
+      .compass {
+        position: relative;
+        width: 148px;
+        aspect-ratio: 1;
+        border: 1px solid #3d5355;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(117, 226, 199, 0.13) 0 4px, transparent 5px 42%, rgba(117, 226, 199, 0.06) 43% 44%, transparent 45%), #10191d;
+        box-shadow: inset 0 0 0 9px rgba(117, 226, 199, 0.035), 0 0 28px rgba(117, 226, 199, 0.05);
+      }
+      .compass::before, .compass::after { content: ""; position: absolute; inset: 14px; border: 1px solid rgba(145, 164, 164, 0.24); border-radius: 50%; }
+      .compass::after { inset: 29px; border-color: rgba(117, 226, 199, 0.22); }
+      .compass-label { position: absolute; left: 50%; color: var(--muted); font-size: 10px; transform: translateX(-50%); }
+      .compass-label.north { top: 8px; color: var(--mint); }
+      .compass-label.south { bottom: 8px; }
+      .compass-label.west { top: 50%; left: 9px; transform: translateY(-50%); }
+      .compass-label.east { top: 50%; right: 9px; left: auto; transform: translateY(-50%); }
+      .compass-needle { position: absolute; top: 50%; left: 50%; width: 3px; height: 53px; border-radius: 99px; background: linear-gradient(var(--mint), rgba(117, 226, 199, 0.14)); transform: translate(-50%, -100%) rotate(0deg); transform-origin: 50% 100%; transition: transform 280ms ease; }
+      .compass-needle::after { content: ""; position: absolute; top: -5px; left: 50%; width: 11px; height: 11px; border-radius: 50% 50% 50% 0; background: var(--mint); transform: translateX(-50%) rotate(45deg); }
+      .compass-center { position: absolute; top: 50%; left: 50%; width: 12px; height: 12px; border: 3px solid var(--bg); border-radius: 50%; background: var(--mint); transform: translate(-50%, -50%); }
+      .motor-readout strong { display: block; color: var(--mint); font-size: 26px; font-variant-numeric: tabular-nums; }
+      .motor-readout span { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+      .latency-readout { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+      .latency-readout strong { color: var(--amber); font-size: 13px; }
+
+      .manual-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+      .manual-grid button { min-height: 38px; border: 1px solid var(--line); border-radius: 9px; color: var(--text); background: #10191d; font-size: 12px; }
+      .manual-grid button:hover { border-color: var(--mint); color: var(--mint); }
+
+      .note {
+        margin-top: 16px;
+        padding: 10px 11px;
+        border-left: 2px solid var(--amber);
+        color: #c8d1cf;
+        background: rgba(245, 189, 108, 0.07);
+        font-size: 11px;
+        line-height: 1.55;
+      }
+
+      footer { margin-top: 17px; color: var(--muted); text-align: center; font-size: 11px; }
+
+      @media (max-width: 900px) {
+        .workspace { grid-template-columns: 1fr; }
+        .control-panel, .motor-panel { grid-column: auto; grid-row: auto; }
+        .motor-panel { order: -1; min-height: 0; padding: 18px; }
+        .control-panel .stage { height: auto; min-height: 0; aspect-ratio: 16 / 10; }
+        .control-panel .section { margin-top: 14px; }
+      }
+
+      @media (max-width: 560px) {
+        .app { width: min(100% - 22px, 1380px); padding-top: 16px; }
+        .topbar { align-items: flex-start; }
+        .top-status { padding-top: 8px; font-size: 11px; }
+        .stage { min-height: 230px; }
+        .metric-row { grid-template-columns: 1fr; }
+        .metric { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+        .control-panel { display: block; }
+        .control-panel .section { margin-top: 18px; }
+        .compass-layout { grid-template-columns: 132px minmax(0, 1fr); gap: 12px; }
+        .compass { width: 132px; }
+        .motor-panel .compass-layout { grid-template-columns: 1fr; gap: 18px; }
+        .motor-panel .compass { width: 180px; }
+      }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">↔</div>
+          <div>
+            <h1>单轴跟踪演示</h1>
+            <p>摄像头识别 · 虚拟转向 · 不连接电机</p>
+          </div>
+        </div>
+        <div class="top-status" aria-live="polite">
+          <span id="statusDot" class="status-dot"></span>
+          <span id="statusText">摄像头未启动</span>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel control-panel">
+          <h2>控制台</h2>
+          <p>识别结果会先等待 280 ms，再更新虚拟电机的左转、右转或到位状态。</p>
+
+          <div class="camera-block">
+            <div class="stage-toolbar">
+              <strong>实时识别画面</strong>
+              <span id="modelText">识别模型未加载</span>
+            </div>
+            <div class="stage">
+              <video id="video" autoplay playsinline muted></video>
+              <canvas id="overlay"></canvas>
+              <div id="stageEmpty" class="stage-empty">
+                <div>
+                  <strong>点击“启动摄像头”开始</strong>
+                  <span>摄像头画面只在你的电脑本地处理。识别到目标后，画面上会标出目标框和转向指令。</span>
+                </div>
+              </div>
+            </div>
+            <div class="metric-row">
+              <div class="metric">
+                <div class="metric-label">识别目标</div>
+                <div id="targetValue" class="metric-value">未检测到</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">水平偏差</div>
+                <div id="errorValue" class="metric-value mint">0.0%</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">识别置信度</div>
+                <div id="confidenceValue" class="metric-value">—</div>
+              </div>
+            </div>
+          </div>
+
+          <button id="startButton" class="primary-button">启动摄像头</button>
+          <div class="button-row">
+            <button id="stopButton" class="secondary-button" disabled>停止</button>
+            <button id="resetButton" class="secondary-button">重置演示</button>
+          </div>
+
+          <div class="section">
+            <div class="section-title"><span>摄像头来源</span><span id="cameraCount">启动后扫描</span></div>
+            <select id="cameraSelect" aria-label="摄像头来源" disabled>
+              <option value="">启动后选择摄像头</option>
+            </select>
+          </div>
+
+          <div class="section">
+            <div class="section-title"><span>识别设置</span><span>本地模型</span></div>
+            <label for="targetMode">追踪目标</label>
+            <select id="targetMode">
+              <option value="person">人（原项目默认目标）</option>
+              <option value="all">任意识别到的物体</option>
+            </select>
+            <div class="range-row">
+              <label for="deadband">中心死区</label>
+              <output id="deadbandValue" for="deadband">20%</output>
+            </div>
+            <input id="deadband" type="range" min="8" max="30" value="20" />
+          </div>
+
+          <div class="section">
+            <div class="section-title"><span>手动演示指令</span><span>不连接电机</span></div>
+            <div class="manual-grid">
+              <button data-manual="left">← 向左</button>
+              <button data-manual="center">✓ 到位</button>
+              <button data-manual="right">向右 →</button>
+            </div>
+          </div>
+
+          <div class="note">这只是逻辑演示：页面不会连接串口、蓝牙或电机。真正执行的动作仅通过画面、状态文字和虚拟角度表示。</div>
+        </section>
+
+        <section class="panel motor-panel">
+          <div class="motor-panel-header">
+            <h2>虚拟电机方位</h2>
+            <span id="frameText">等待画面</span>
+          </div>
+          <div class="motor-command">
+            <div class="section-title"><span>当前指令</span><span id="latencyText">指令延时 280 ms</span></div>
+            <div id="commandBox" class="command-box center">
+              <div id="commandIcon" class="command-icon">✓</div>
+              <div>
+                <strong id="commandText">已到位</strong>
+                <span id="commandHint">目标在中心，不需要再转</span>
+              </div>
+            </div>
+          </div>
+          <div class="compass-layout">
+            <div class="compass" aria-label="二维旋转罗盘">
+              <span class="compass-label north">前方</span>
+              <span class="compass-label east">右</span>
+              <span class="compass-label south">后方</span>
+              <span class="compass-label west">左</span>
+              <span id="compassNeedle" class="compass-needle"></span>
+              <span class="compass-center"></span>
+            </div>
+            <div class="motor-readout">
+              <strong id="angleValue">0.0°</strong>
+              <span id="executionText">等待第一条旋转指令</span>
+              <div class="latency-readout"><span>模拟电机响应延时</span><strong id="latencyValue">280 ms</strong></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>逻辑：目标中心 − 画面中心 → 向左 / 向右 / 已到位</footer>
+    </div>
+
+    <script>
+      (() => {
+        const $ = (selector) => document.querySelector(selector);
+        const video = $("#video");
+        const canvas = $("#overlay");
+        const context = canvas.getContext("2d");
+        const probeCanvas = document.createElement("canvas");
+        probeCanvas.width = 32;
+        probeCanvas.height = 18;
+        const probeContext = probeCanvas.getContext("2d", { willReadFrequently: true });
+        const startButton = $("#startButton");
+        const stopButton = $("#stopButton");
+        const resetButton = $("#resetButton");
+        const stageEmpty = $("#stageEmpty");
+        const statusText = $("#statusText");
+        const statusDot = $("#statusDot");
+        const modelText = $("#modelText");
+        const targetMode = $("#targetMode");
+        const cameraSelect = $("#cameraSelect");
+        const cameraCount = $("#cameraCount");
+        const deadband = $("#deadband");
+        const deadbandValue = $("#deadbandValue");
+        const commandBox = $("#commandBox");
+        const commandIcon = $("#commandIcon");
+        const commandText = $("#commandText");
+        const commandHint = $("#commandHint");
+        const latencyText = $("#latencyText");
+        const targetValue = $("#targetValue");
+        const errorValue = $("#errorValue");
+        const confidenceValue = $("#confidenceValue");
+        const frameText = $("#frameText");
+        const angleValue = $("#angleValue");
+        const compassNeedle = $("#compassNeedle");
+        const executionText = $("#executionText");
+        const latencyValue = $("#latencyValue");
+
+        const state = {
+          model: null,
+          stream: null,
+          running: false,
+          detecting: false,
+          raf: 0,
+          lastDetectionAt: 0,
+          frameCount: 0,
+          smoothedError: 0,
+          virtualAngle: 0,
+          manualUntil: 0,
+          targetMode: "person",
+          pendingCommand: null,
+          executedCommand: "center",
+          commandTimer: null,
+          commandDelay: 280,
+          cameraId: "",
+        };
+
+        const commands = {
+          left: { label: "向左转", hint: "目标偏左，正在执行左转指令", icon: "←" },
+          right: { label: "向右转", hint: "目标偏右，正在执行右转指令", icon: "→" },
+          center: { label: "已到位", hint: "目标在中心，不需要再转", icon: "✓" },
+        };
+
+        function setStatus(message, mode = "idle") {
+          statusText.textContent = message;
+          statusDot.className = `status-dot ${mode}`;
+        }
+
+        function showError(message) {
+          setStatus("需要处理一个问题", "warn");
+        }
+
+        function clearError() {
+        }
+
+        function clamp(value, min, max) {
+          return Math.min(max, Math.max(min, value));
+        }
+
+        function renderCommand(command, detail = null, pending = false) {
+          const copy = commands[command];
+          commandBox.className = `command-box ${pending ? "pending " : ""}${command}`;
+          commandIcon.textContent = copy.icon;
+          commandText.textContent = copy.label;
+          commandHint.textContent = pending ? `等待 ${state.commandDelay} ms 后执行` : (detail || copy.hint);
+          latencyText.textContent = pending ? `等待 ${state.commandDelay} ms` : `指令延时 ${state.commandDelay} ms`;
+          executionText.textContent = pending ? `指令已产生，等待模拟电机响应` : (detail || copy.hint);
+        }
+
+        function updateCompass() {
+          angleValue.textContent = `${state.virtualAngle > 0 ? "+" : ""}${state.virtualAngle.toFixed(1)}°`;
+          compassNeedle.style.transform = `translate(-50%, -100%) rotate(${state.virtualAngle}deg)`;
+        }
+
+        function executeCommand(command, detail = null) {
+          state.pendingCommand = null;
+          state.executedCommand = command;
+          renderCommand(command, detail, false);
+
+          if (command === "left") state.virtualAngle -= 2.4;
+          if (command === "right") state.virtualAngle += 2.4;
+          state.virtualAngle = clamp(state.virtualAngle, -90, 90);
+          updateCompass();
+        }
+
+        function requestCommand(command, detail = null) {
+          if (state.pendingCommand === command || (!state.pendingCommand && state.executedCommand === command)) return;
+          if (state.commandTimer) window.clearTimeout(state.commandTimer);
+          state.pendingCommand = command;
+          renderCommand(command, detail, true);
+          state.commandTimer = window.setTimeout(() => {
+            state.commandTimer = null;
+            executeCommand(command, detail);
+          }, state.commandDelay);
+        }
+
+        function setCommand(command, detail = null) {
+          if (state.commandTimer) window.clearTimeout(state.commandTimer);
+          state.commandTimer = null;
+          executeCommand(command, detail);
+        }
+
+        function updateDeadband() {
+          deadbandValue.textContent = `${deadband.value}%`;
+        }
+
+        function resizeCanvas() {
+          if (!video.videoWidth || !video.videoHeight) return;
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+        }
+
+        function clearOverlay() {
+          context.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        async function refreshCameraList(selectedId = state.cameraId) {
+          if (!navigator.mediaDevices?.enumerateDevices) return;
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const cameras = devices.filter((device) => device.kind === "videoinput");
+          cameraSelect.innerHTML = "";
+          if (!cameras.length) {
+            cameraSelect.innerHTML = "<option value=\"\">没有发现摄像头</option>";
+            cameraSelect.disabled = true;
+            cameraCount.textContent = "未发现";
+            return;
+          }
+          cameras.forEach((device, index) => {
+            const option = document.createElement("option");
+            option.value = device.deviceId;
+            option.textContent = device.label || `摄像头 ${index + 1}`;
+            cameraSelect.appendChild(option);
+          });
+          cameraSelect.value = selectedId && cameras.some((device) => device.deviceId === selectedId)
+            ? selectedId
+            : cameras[0].deviceId;
+          cameraSelect.disabled = cameras.length === 1;
+          cameraCount.textContent = `${cameras.length} 个可用`;
+        }
+
+        function releaseCameraStream() {
+          if (state.stream) state.stream.getTracks().forEach((track) => track.stop());
+          state.stream = null;
+          video.srcObject = null;
+        }
+
+        async function acquireCamera(deviceId = "") {
+          releaseCameraStream();
+          const videoConstraints = { width: { ideal: 1280 }, height: { ideal: 720 } };
+          if (deviceId) videoConstraints.deviceId = { exact: deviceId };
+          state.stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+          video.srcObject = state.stream;
+          await video.play();
+          const track = state.stream.getVideoTracks()[0];
+          state.cameraId = track?.getSettings?.().deviceId || deviceId;
+          await refreshCameraList(state.cameraId);
+        }
+
+        function cameraHasGreenTestFrame() {
+          if (!video.videoWidth || !video.videoHeight) return false;
+          try {
+            probeContext.drawImage(video, 0, 0, probeCanvas.width, probeCanvas.height);
+            const pixels = probeContext.getImageData(0, 0, probeCanvas.width, probeCanvas.height).data;
+            let greenPixels = 0;
+            const pixelCount = pixels.length / 4;
+            for (let index = 0; index < pixels.length; index += 4) {
+              const red = pixels[index];
+              const green = pixels[index + 1];
+              const blue = pixels[index + 2];
+              if (green > 90 && green > red * 1.8 && green > blue * 1.8) greenPixels += 1;
+            }
+            return greenPixels / pixelCount > 0.96;
+          } catch (_) {
+            return false;
+          }
+        }
+
+        function drawOverlay(prediction, error, command) {
+          resizeCanvas();
+          if (!canvas.width || !canvas.height) return;
+          clearOverlay();
+
+          const centerX = canvas.width / 2;
+          const centerY = canvas.height / 2;
+          const deadbandWidth = (Number(deadband.value) / 100) * centerX;
+
+          context.save();
+          context.strokeStyle = "rgba(117, 226, 199, 0.65)";
+          context.lineWidth = Math.max(1, canvas.width / 600);
+          context.setLineDash([8, 8]);
+          context.beginPath();
+          context.moveTo(centerX, 0);
+          context.lineTo(centerX, canvas.height);
+          context.stroke();
+          context.setLineDash([]);
+          context.strokeStyle = "rgba(117, 226, 199, 0.18)";
+          context.strokeRect(centerX - deadbandWidth, 0, deadbandWidth * 2, canvas.height);
+
+          if (prediction) {
+            const [x, y, width, height] = prediction.bbox;
+            const targetX = x + width / 2;
+            const targetY = y + height / 2;
+            context.strokeStyle = command === "center" ? "#75e2c7" : command === "left" ? "#9bdcf5" : "#f5bd6c";
+            context.lineWidth = Math.max(2, canvas.width / 300);
+            context.strokeRect(x, y, width, height);
+            context.fillStyle = context.strokeStyle;
+            context.beginPath();
+            context.arc(targetX, targetY, Math.max(5, canvas.width / 90), 0, Math.PI * 2);
+            context.fill();
+            context.fillStyle = "#071412";
+            context.beginPath();
+            context.arc(targetX, targetY, Math.max(2, canvas.width / 180), 0, Math.PI * 2);
+            context.fill();
+
+            context.font = `700 ${Math.max(14, canvas.width / 36)}px system-ui`;
+            context.fillStyle = context.strokeStyle;
+            context.fillText(command === "center" ? "✓" : command === "left" ? "←" : "→", targetX + 14, targetY - 14);
+          }
+
+          context.strokeStyle = "rgba(239, 248, 245, 0.85)";
+          context.lineWidth = Math.max(2, canvas.width / 360);
+          context.beginPath();
+          context.moveTo(centerX - 12, centerY);
+          context.lineTo(centerX + 12, centerY);
+          context.moveTo(centerX, centerY - 12);
+          context.lineTo(centerX, centerY + 12);
+          context.stroke();
+          context.restore();
+        }
+
+        function choosePrediction(predictions) {
+          const valid = predictions.filter((item) => item.score >= 0.45);
+          const candidates = state.targetMode === "person"
+            ? valid.filter((item) => item.class === "person")
+            : valid;
+          return [...candidates].sort((a, b) => {
+            const areaA = a.bbox[2] * a.bbox[3] * a.score;
+            const areaB = b.bbox[2] * b.bbox[3] * b.score;
+            return areaB - areaA;
+          })[0] || null;
+        }
+
+        function applyPrediction(prediction, now) {
+          if (!prediction) {
+            targetValue.textContent = "未检测到";
+            confidenceValue.textContent = "—";
+            errorValue.textContent = "0.0%";
+            frameText.textContent = "等待目标";
+            drawOverlay(null, 0, "center");
+            if (now >= state.manualUntil) requestCommand("center", "没有找到目标，暂不转动");
+            return;
+          }
+
+          const centerX = video.videoWidth / 2;
+          const targetX = prediction.bbox[0] + prediction.bbox[2] / 2;
+          const rawError = (targetX - centerX) / centerX;
+          state.smoothedError = state.smoothedError * 0.72 + rawError * 0.28;
+          const threshold = Number(deadband.value) / 100;
+          const command = state.smoothedError < -threshold ? "left" : state.smoothedError > threshold ? "right" : "center";
+          const percent = state.smoothedError * 100;
+
+          targetValue.textContent = prediction.class;
+          confidenceValue.textContent = `${Math.round(prediction.score * 100)}%`;
+          errorValue.textContent = `${percent >= 0 ? "+" : ""}${percent.toFixed(1)}%`;
+          frameText.textContent = `第 ${state.frameCount} 帧`;
+          drawOverlay(prediction, state.smoothedError, command);
+
+          if (now >= state.manualUntil) requestCommand(command);
+        }
+
+        async function detect(now) {
+          if (!state.running || state.detecting || !state.model || video.readyState < 2) return;
+          state.detecting = true;
+          try {
+            const predictions = await state.model.detect(video);
+            state.frameCount += 1;
+            applyPrediction(choosePrediction(predictions), now);
+          } catch (error) {
+            showError(`识别失败：${error.message || error}`);
+            stopCamera();
+          } finally {
+            state.detecting = false;
+          }
+        }
+
+        function animationLoop(now) {
+          if (!state.running) return;
+          if (now - state.lastDetectionAt > 150) {
+            state.lastDetectionAt = now;
+            detect(now);
+          }
+          state.raf = requestAnimationFrame(animationLoop);
+        }
+
+        async function loadModel() {
+          if (state.model) return state.model;
+          if (!window.tf || !window.cocoSsd) throw new Error("识别模型脚本加载失败，请确认电脑可以访问 CDN");
+          modelText.textContent = "正在加载识别模型…";
+          await window.tf.ready();
+          state.model = await window.cocoSsd.load({ base: "lite_mobilenet_v2" });
+          modelText.textContent = "COCO-SSD 已就绪";
+          return state.model;
+        }
+
+        async function startCamera() {
+          clearError();
+          startButton.disabled = true;
+          setStatus("正在请求摄像头权限…");
+          try {
+            if (!navigator.mediaDevices?.getUserMedia) {
+              throw new Error("当前页面没有摄像头权限 API，请通过 localhost 启动，而不是直接双击 HTML 文件");
+            }
+            await acquireCamera(cameraSelect.value);
+            await loadModel();
+            state.running = true;
+            state.frameCount = 0;
+            stageEmpty.style.display = "none";
+            stopButton.disabled = false;
+            if (cameraHasGreenTestFrame()) {
+              setStatus("摄像头信号异常", "warn");
+            } else {
+              setStatus("摄像头运行中", "live");
+            }
+            animationLoop(performance.now());
+          } catch (error) {
+            stopCamera();
+            showError(error.message || "无法启动摄像头");
+          } finally {
+            startButton.disabled = false;
+          }
+        }
+
+        function stopCamera() {
+          state.running = false;
+          cancelAnimationFrame(state.raf);
+          if (state.commandTimer) window.clearTimeout(state.commandTimer);
+          state.commandTimer = null;
+          state.pendingCommand = null;
+          renderCommand(state.executedCommand);
+          releaseCameraStream();
+          stopButton.disabled = true;
+          stageEmpty.style.display = "grid";
+          modelText.textContent = state.model ? "COCO-SSD 已就绪" : "识别模型未加载";
+          setStatus("摄像头已停止");
+          clearOverlay();
+        }
+
+        function resetDemo() {
+          state.smoothedError = 0;
+          state.virtualAngle = 0;
+          state.manualUntil = 0;
+          state.pendingCommand = null;
+          state.executedCommand = "center";
+          if (state.commandTimer) window.clearTimeout(state.commandTimer);
+          state.commandTimer = null;
+          targetValue.textContent = "未检测到";
+          confidenceValue.textContent = "—";
+          errorValue.textContent = "0.0%";
+          frameText.textContent = "等待画面";
+          setCommand("center");
+          updateCompass();
+          clearError();
+        }
+
+        startButton.addEventListener("click", startCamera);
+        stopButton.addEventListener("click", stopCamera);
+        resetButton.addEventListener("click", resetDemo);
+        targetMode.addEventListener("change", (event) => { state.targetMode = event.target.value; });
+        cameraSelect.addEventListener("change", async () => {
+          if (!state.running || !cameraSelect.value) return;
+          state.running = false;
+          cancelAnimationFrame(state.raf);
+          try {
+            setStatus("正在切换摄像头…");
+            await acquireCamera(cameraSelect.value);
+            state.running = true;
+            state.lastDetectionAt = 0;
+            const green = cameraHasGreenTestFrame();
+            setStatus(green ? "摄像头信号异常" : "摄像头运行中", green ? "warn" : "live");
+            animationLoop(performance.now());
+          } catch (error) {
+            showError(`切换摄像头失败：${error.message || error}`);
+          }
+        });
+        deadband.addEventListener("input", updateDeadband);
+        document.querySelectorAll("[data-manual]").forEach((button) => {
+          button.addEventListener("click", () => {
+            const command = button.dataset.manual;
+            state.manualUntil = performance.now() + 1600;
+            requestCommand(command, "手动演示，不会连接或驱动电机");
+          });
+        });
+        window.addEventListener("resize", resizeCanvas);
+        window.addEventListener("beforeunload", stopCamera);
+        updateDeadband();
+        resetDemo();
+      })();
+    </script>
+  </body>
+</html>

@@ -104,3 +104,8 @@ N  不动作
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
+## 许可证 / License
+
+本仓库中 GHOST-AKU 有权授权的原创软件代码采用 [BSD Zero Clause License (0BSD)](LICENSE)。该许可不适用于第三方代码或素材，包括 `arduino/serialInput/serialInput.ino` 中来自上游 PhoneStand 的参考代码，以及其他可能来自上游的受版权保护内容。上游未声明开源许可证；这些内容的使用和再分发须另行取得必要授权。第三方依赖遵循各自许可证。
+
+The 0BSD license applies only to original software contributions that GHOST-AKU has the right to license. Third-party material, including the upstream Arduino reference code and any other copyrighted upstream material, is excluded. No permission to redistribute such material is granted by this repository's license.

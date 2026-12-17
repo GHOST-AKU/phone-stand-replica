@@ -1,5 +1,7 @@
 # PhoneStand 软件复刻原型
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Q0V82CLC7G)
+
 这是对 [utsavm9/PhoneStand](https://github.com/utsavm9/PhoneStand) 最终演示软件链路的本地复刻，保留原项目的核心行为：
 
 ```text
